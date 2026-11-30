@@ -10,12 +10,12 @@ export type Conn = {
   failures: number;
 };
 
-export function initial(paired: boolean, cached: MobileSummary | null): Conn {
+export function initial(paired: boolean, cached: MobileSummary | null, cachedAt: number | null = null): Conn {
   return {
     status: paired ? "connecting" : "unpaired",
     summary: cached,
     via: "lan",
-    lastOkAt: null,
+    lastOkAt: cached ? cachedAt : null,
     failures: 0,
   };
 }

@@ -30,7 +30,9 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const connRef = useRef(conn);
-  const inflight = useRef(false);
+  const inflight = useRef<number | null>(null);
+  // Bumped by pair/unpair so results of requests started before are dropped.
+  const generation = useRef(0);
 
   const apply = useCallback((c: Conn) => {
     connRef.current = c;
@@ -44,7 +46,7 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
       const [p, cached] = await Promise.all([loadPairing(), loadCache()]);
       if (!alive) return;
       setPairing(p);
-      apply(initial(p !== null, p ? cached : null));
+      apply(initial(p !== null, p && cached ? cached.summary : null, cached?.savedAt ?? null));
       setLoading(false);
     })();
     return () => {
@@ -53,19 +55,23 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
   }, [apply]);
 
   const poll = useCallback(
-    async (p: Pairing, isCurrent: () => boolean) => {
-      if (inflight.current) return;
-      inflight.current = true;
+    async (p: Pairing, isCurrent: () => boolean = () => true) => {
+      const gen = generation.current;
+      if (inflight.current === gen) return;
+      inflight.current = gen;
+      const live = () => gen === generation.current && isCurrent();
       try {
         const c = connRef.current;
         const r = await fetchSummary(p, { etag: c.etag, prefer: c.via });
-        if (!isCurrent()) return;
+        if (!live()) return;
         const t = Date.now();
-        apply(reduce(c, r, t));
+        apply(reduce(connRef.current, r, t));
         setNow(t);
-        if (r.kind === "fresh") void saveCache(r.summary);
+        if (r.kind === "fresh") await saveCache(r.summary, t);
+      } catch {
+        // fetchSummary reports failures as results; never break the loop
       } finally {
-        inflight.current = false;
+        if (inflight.current === gen) inflight.current = null;
       }
     },
     [apply],
@@ -87,15 +93,15 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
       if (cancelled || AppState.currentState !== "active") return;
       const d = nextDelay(connRef.current);
       if (!Number.isFinite(d)) return;
-      timer = setTimeout(async () => {
-        await poll(pairing, isCurrent);
-        schedule();
-      }, d);
+      timer = setTimeout(() => void runNow(), d);
     };
     const runNow = async () => {
       clear();
-      await poll(pairing, isCurrent);
-      schedule();
+      try {
+        await poll(pairing, isCurrent);
+      } finally {
+        schedule();
+      }
     };
 
     if (AppState.currentState === "active") void runNow();
@@ -110,12 +116,21 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
     };
   }, [pairing, poll]);
 
+  // While stale, tick once a second so staleForMs keeps moving between polls.
+  const isStale = conn.status === "stale";
+  useEffect(() => {
+    if (!isStale) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [isStale]);
+
   const refresh = useCallback(async () => {
-    if (pairing) await poll(pairing, () => true);
+    if (pairing) await poll(pairing);
   }, [pairing, poll]);
 
   const pair = useCallback(
     async (p: Pairing) => {
+      generation.current++;
       await savePairing(p);
       apply(initial(true, null));
       setPairing(p);
@@ -124,6 +139,7 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
   );
 
   const unpair = useCallback(async () => {
+    generation.current++;
     await clearPairing();
     apply(initial(false, null));
     setPairing(null);

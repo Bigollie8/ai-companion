@@ -31,29 +31,39 @@ export async function clearPairing(): Promise<void> {
 
 const cacheFile = () => new File(Paths.document, CACHE_NAME);
 
-export async function loadCache(): Promise<MobileSummary | null> {
+export interface CachedSummary {
+  summary: MobileSummary;
+  /** When the summary was last fetched from the PC (epoch ms). */
+  savedAt: number;
+}
+
+function parseCache(raw: string | null): CachedSummary | null {
+  if (!raw) return null;
+  const v = JSON.parse(raw);
+  if (v && typeof v === "object" && "summary" in v && typeof v.savedAt === "number") return v as CachedSummary;
+  return null; // unknown or legacy shape: treat as no cache
+}
+
+export async function loadCache(): Promise<CachedSummary | null> {
   try {
-    if (web()) {
-      const raw = localStorage.getItem(CACHE_NAME);
-      return raw ? (JSON.parse(raw) as MobileSummary) : null;
-    }
+    if (web()) return parseCache(localStorage.getItem(CACHE_NAME));
     const f = cacheFile();
-    return f.exists ? (JSON.parse(await f.text()) as MobileSummary) : null;
+    return f.exists ? parseCache(await f.text()) : null;
   } catch {
     return null;
   }
 }
 
-export async function saveCache(s: MobileSummary): Promise<void> {
+export async function saveCache(s: MobileSummary, savedAt: number = Date.now()): Promise<void> {
   try {
-    const raw = JSON.stringify(s);
+    const raw = JSON.stringify({ savedAt, summary: s } satisfies CachedSummary);
     if (web()) {
       localStorage.setItem(CACHE_NAME, raw);
       return;
     }
     const f = cacheFile();
     if (!f.exists) f.create();
-    f.write(raw);
+    await f.write(raw);
   } catch {
     // cache is best-effort
   }

@@ -60,3 +60,16 @@ describe("connection machine", () => {
     expect(staleForMs(c, 9000)).toBe(8000);
   });
 });
+
+describe("cached start", () => {
+  it("initial carries the cache age so staleness is measurable from a cold start", () => {
+    let c = initial(true, s1, 1000);
+    expect(c.lastOkAt).toBe(1000);
+    c = reduce(c, { kind: "unreachable" }, 4000);
+    expect(staleForMs(c, 4000)).toBe(3000);
+  });
+
+  it("no cache means no age", () => {
+    expect(initial(true, null, 1000).lastOkAt).toBeNull();
+  });
+});
