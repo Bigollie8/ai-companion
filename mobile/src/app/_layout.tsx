@@ -6,6 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { JetBrainsMono_400Regular, JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono";
+import { ConnectionProvider } from "../state/ConnectionProvider";
 import { color } from "../theme/tokens";
 
 void SplashScreen.preventAutoHideAsync();
@@ -30,7 +31,9 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }} />
+      <ConnectionProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }} />
+      </ConnectionProvider>
     </>
   );
 }
