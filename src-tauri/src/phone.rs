@@ -16,7 +16,7 @@ const FAIL_WINDOW_MS: i64 = 60_000;
 const FAIL_LIMIT: usize = 10;
 const LOCK_MS: i64 = 600_000;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PhoneConfig {
     pub enabled: bool,
@@ -24,6 +24,18 @@ pub struct PhoneConfig {
     pub token: String,
     pub start_with_windows: bool,
     pub push_tokens: Vec<String>,
+}
+
+impl std::fmt::Debug for PhoneConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PhoneConfig")
+            .field("enabled", &self.enabled)
+            .field("port", &self.port)
+            .field("token", &"<redacted>")
+            .field("start_with_windows", &self.start_with_windows)
+            .field("push_tokens", &format_args!("<{} redacted>", self.push_tokens.len()))
+            .finish()
+    }
 }
 
 impl Default for PhoneConfig {
@@ -55,6 +67,8 @@ pub fn load(dir: &Path) -> PhoneConfig {
     }
     if c.token.is_empty() {
         c.token = new_token();
+        // Persist so later loads (QR vs auth) see the same token; best-effort.
+        let _ = save(dir, &c);
     }
     c
 }

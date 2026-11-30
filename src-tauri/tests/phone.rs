@@ -105,3 +105,26 @@ fn pair_url_encodes_and_omits_ts() {
     let u = pair_url(Some("192.168.1.5"), Some("100.75.91.17"), 47823, "tok", "PC");
     assert!(u.contains("&ts=100.75.91.17&"));
 }
+
+#[test]
+fn load_persists_generated_token() {
+    let d = tempfile::tempdir().unwrap();
+    let a = load(d.path());
+    let b = load(d.path());
+    assert_eq!(a.token, b.token);
+}
+
+#[test]
+fn allowlist_ipv4_mapped() {
+    assert!(is_allowed(ip("::ffff:192.168.1.5")));
+    assert!(!is_allowed(ip("::ffff:8.8.8.8")));
+}
+
+#[test]
+fn debug_redacts_secrets() {
+    let mut c = PhoneConfig::default();
+    c.token = "SECRETTOKEN".into();
+    c.push_tokens.push("PUSHSECRET".into());
+    let s = format!("{c:?}");
+    assert!(!s.contains("SECRETTOKEN") && !s.contains("PUSHSECRET"));
+}
