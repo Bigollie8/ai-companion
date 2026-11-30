@@ -57,7 +57,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
     unsupported: "Not available here",
     denied: "Turn on in iOS Settings",
     error: "Couldn't turn on alerts. Try again later.",
-    pending: "On · waiting for PC",
+    pending: "On Â· waiting for PC",
     on: "On",
     off: "Off",
   }[push ?? "off"];
