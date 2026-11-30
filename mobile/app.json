@@ -19,7 +19,9 @@
           "NSAllowsLocalNetworking": true
         },
         "NSLocalNetworkUsageDescription": "AI Companion reads usage from your PC on your local network.",
-        "NSBonjourServices": ["_aicompanion._tcp"],
+        "NSBonjourServices": [
+          "_aicompanion._tcp"
+        ],
         "NSCameraUsageDescription": "Scan the pairing code shown in AI Companion on your PC."
       }
     },
@@ -32,7 +34,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -69,6 +74,16 @@
     "experiments": {
       "typedRoutes": false
     },
-    "owner": "bigollie8"
+    "owner": "bigollie8",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6b81e125-bc44-4d70-9362-62bf4ac4c5ae"
+      }
+    }
   }
 }
