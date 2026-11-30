@@ -1,6 +1,26 @@
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf, sync::Mutex};
-use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWindow};
+
+/// When set, closing the window hides it to the tray instead (phone access keeps running).
+#[derive(Default)]
+pub struct HideOnClose(AtomicBool);
+pub fn set_hide_on_close(app: &AppHandle, hide: bool) {
+    if let Some(flag) = app.try_state::<HideOnClose>() {
+        flag.0.store(hide, Ordering::Relaxed);
+    }
+}
+fn hide_on_close(app: &AppHandle) -> bool {
+    app.try_state::<HideOnClose>()
+        .is_some_and(|flag| flag.0.load(Ordering::Relaxed))
+}
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Bounds {
@@ -222,6 +242,9 @@ pub fn window_action(
         "close" => {
             persist(&c);
             drop(c);
+            if hide_on_close(w.app_handle()) {
+                return w.hide().map_err(|e| e.to_string());
+            }
             return w.close().map_err(|e| e.to_string());
         }
         "pin" => {}
@@ -260,7 +283,8 @@ pub fn resize_mini(
     persist(&c);
     Ok(())
 }
-pub fn setup(w: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
+/// `show` is false when launched at sign-in with `--hidden`; the window then stays in the tray.
+pub fn setup(w: &WebviewWindow, show: bool) -> Result<(), Box<dyn std::error::Error>> {
     let dir = dirs::config_dir()
         .ok_or("No application data directory")?
         .join("ai-companion");
@@ -308,6 +332,12 @@ pub fn setup(w: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
     w.app_handle().manage(Mutex::new(c));
     let handle = w.clone();
     w.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            if hide_on_close(handle.app_handle()) {
+                api.prevent_close();
+                let _ = handle.hide();
+            }
+        }
         let state = handle.state::<Mutex<Controls>>();
         // Window setters may dispatch resize/move events synchronously.
         if let Ok(mut c) = state.try_lock() {
@@ -351,6 +381,8 @@ pub fn setup(w: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         }
     });
-    w.show()?;
+    if show {
+        w.show()?;
+    }
     Ok(())
 }

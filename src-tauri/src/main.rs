@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod phone_access;
 mod window;
 use ai_companion::{
     aggregate, csv,
@@ -145,9 +146,10 @@ fn start_watcher(app: tauri::AppHandle, state: SharedData) {
                 {}
             }
             if changed || last.elapsed() >= Duration::from_secs(60) {
-                if let Ok(mut data) = state.lock() {
-                    let value = snapshot(&mut data);
-                    let _ = app.emit("data:update", value);
+                let value = state.lock().ok().map(|mut data| snapshot(&mut data));
+                if let Some(value) = value {
+                    let _ = app.emit("data:update", &value);
+                    phone_access::on_snapshot(&app, &value);
                 }
                 last = Instant::now();
             }
@@ -195,16 +197,17 @@ fn start_limits_poller(app: tauri::AppHandle, state: SharedData) {
                         },
                     }
                 };
-                if let Ok(mut data) = state.lock() {
+                let value = state.lock().ok().and_then(|mut data| {
                     let changed = data.claude_status != status || live.is_some() || !enabled;
                     data.claude_status = status;
                     if live.is_some() || !enabled {
                         data.reader.claude_live = live;
                     }
-                    if changed {
-                        let value = snapshot(&mut data);
-                        let _ = app.emit("data:update", value);
-                    }
+                    changed.then(|| snapshot(&mut data))
+                });
+                if let Some(value) = value {
+                    let _ = app.emit("data:update", &value);
+                    phone_access::on_snapshot(&app, &value);
                 }
                 last = Some(Instant::now());
                 was_enabled = Some(enabled);
@@ -220,6 +223,7 @@ fn main() {
         claude_status: "pending",
         poll_now: Arc::new(AtomicBool::new(false)),
     }));
+    let hidden = std::env::args().any(|arg| arg == "--hidden");
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -228,7 +232,12 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--hidden"]),
+        ))
         .manage(data.clone())
+        .manage(window::HideOnClose::default())
         .invoke_handler(tauri::generate_handler![
             refresh_data,
             export_csv,
@@ -236,13 +245,21 @@ fn main() {
             save_renderer_preferences,
             window::get_window_state,
             window::window_action,
-            window::resize_mini
+            window::resize_mini,
+            phone_access::phone_status,
+            phone_access::phone_set_enabled,
+            phone_access::phone_new_code,
+            phone_access::phone_reset,
+            phone_access::phone_set_autostart
         ])
         .setup(move |app| {
             let win = app
                 .get_webview_window("main")
                 .ok_or("Main window missing")?;
-            window::setup(&win)?;
+            window::setup(&win, !hidden)?;
+            app.manage(phone_access::PhoneRuntime::new(config_dir()?));
+            phone_access::init(app.handle());
+            phone_access::build_tray(app.handle())?;
             start_watcher(app.handle().clone(), data.clone());
             start_limits_poller(app.handle().clone(), data.clone());
             Ok(())
