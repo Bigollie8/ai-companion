@@ -6,6 +6,7 @@ import { useChatAttention } from './hooks/useChatAttention'
 import { usePrivacy } from './lib/privacy'
 import { NowPane } from './components/NowPane'
 import { MiniArcs } from './components/MiniArcs'
+import { PhonePanel } from './components/PhonePanel'
 import { TokenChart } from './components/TokenChart'
 import { ProjectList } from './components/ProjectList'
 import { SessionList } from './components/SessionList'
@@ -38,6 +39,7 @@ export default function App() {
     return () => { window.removeEventListener('desktop-error', failed); window.removeEventListener('desktop-ready', ready) }
   }, [])
   const [provider, setProvider] = useState<Provider>('all')
+  const [phoneOpen, setPhoneOpen] = useState(false)
   const [miniSize, setMiniSize] = useState(window.innerWidth)
   const resizeStart = useRef<{ x: number; y: number; size: number } | null>(null)
   useEffect(() => {
@@ -99,6 +101,7 @@ export default function App() {
         <span className="sync-label">{allData.lastUpdated ? `Updated ${new Date(allData.lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Reading local activity…'}</span>
         <button className="refresh-button" onClick={() => api?.requestRefresh?.()} aria-label="Refresh usage data" title="Refresh">↻</button>
         <div className="window-actions">
+          <button aria-label="Open phone access" title="Phone access and pairing" className="mode-button" onClick={() => setPhoneOpen(true)}>Phone</button>
           <button aria-label="Open mini overview" title="Small overview · always on top" className="mode-button" onClick={() => api?.windowAction('compact')}>Mini</button>
           <button aria-label="Toggle always on top" title={pinned ? 'Unpin window' : 'Keep window on top'} aria-pressed={pinned} onClick={() => api?.windowAction('pin')} className={`pin-button ${pinned ? 'selected' : ''}`}>Pin</button>
           <button aria-label="Minimize window" onClick={() => api?.windowAction?.('minimize')}>−</button>
@@ -108,6 +111,7 @@ export default function App() {
       </div>
     </header>
     {desktopError && <p role="alert" className="desktop-error">{desktopError}</p>}
+    {phoneOpen && <PhonePanel onClose={() => setPhoneOpen(false)} />}
     {allData.lastUpdated === 0 ? <div className="empty-state">Loading your local usage history…</div> : <div className="workspace">
       <NowPane provider={provider} data={allData} metrics={metrics} waiting={attention.waiting} onDismiss={attention.dismiss} livePolling={livePolling} onOpenWidget={() => api?.windowAction('compact')} />
       <main className="then">
