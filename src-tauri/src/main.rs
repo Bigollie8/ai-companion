@@ -55,6 +55,7 @@ fn renderer_preferences() -> Result<Value, String> {
 }
 #[tauri::command]
 fn save_renderer_preferences(
+    app: tauri::AppHandle,
     values: std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
     if values
@@ -73,7 +74,23 @@ fn save_renderer_preferences(
         serde_json::to_vec(&values).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    std::fs::rename(tmp, dir.join("renderer-preferences.json")).map_err(|e| e.to_string())
+    std::fs::rename(tmp, dir.join("renderer-preferences.json")).map_err(|e| e.to_string())?;
+    if values.contains_key("dashboard.hiddenProjects") {
+        // Hiding a project must reach the phone at once, not at the next data change.
+        let app = app.clone();
+        std::thread::spawn(move || republish_phone(&app));
+    }
+    Ok(())
+}
+/// Rebuilds the phone summary from a fresh snapshot. Call off the UI thread.
+pub(crate) fn republish_phone(app: &tauri::AppHandle) {
+    let Some(state) = app.try_state::<SharedData>() else { return };
+    // The DataState lock is released before the phone feed runs.
+    let value = {
+        let mut data = state.lock().unwrap_or_else(|e| e.into_inner());
+        snapshot(&mut data)
+    };
+    phone_access::on_snapshot(app, &value);
 }
 #[tauri::command]
 async fn refresh_data(

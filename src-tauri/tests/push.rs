@@ -69,8 +69,27 @@ fn codex_allowance_text() {
 #[test]
 fn expired_window_never_pushes() {
     let mut s = PushState::default();
-    decide(&mut s, &summary(vec![], limits(window(10.0, Some(NOW - 10)))), NOW);
-    assert!(decide(&mut s, &summary(vec![], limits(window(99.0, Some(NOW - 10)))), NOW).is_empty());
+    // Prime with a live window, then let the clock pass its reset: crossing 95% must not push.
+    decide(&mut s, &summary(vec![], limits(window(10.0, Some(NOW + 1000)))), NOW);
+    assert!(decide(&mut s, &summary(vec![], limits(window(99.0, Some(NOW + 1000)))), NOW + 2000).is_empty());
+}
+
+#[test]
+fn float_resets_at_is_honoured() {
+    let float_window = |used: f64, resets: f64| json!({"usedPercent": used, "windowMinutes": 300, "resetsAt": resets});
+    // Expired float reset never pushes.
+    let mut s = PushState::default();
+    decide(&mut s, &summary(vec![], limits(float_window(10.0, (NOW + 1000) as f64))), NOW);
+    assert!(decide(&mut s, &summary(vec![], limits(float_window(99.0, (NOW + 1000) as f64))), NOW + 2000).is_empty());
+    // A new float reset period starts fresh instead of sharing an "unknown" key.
+    let mut s = PushState::default();
+    decide(&mut s, &summary(vec![], limits(float_window(10.0, (NOW + 1000) as f64))), NOW);
+    assert!(decide(&mut s, &summary(vec![], limits(float_window(85.0, (NOW + 9000) as f64))), NOW).is_empty());
+    // The same float period still alerts when it crosses a tier.
+    assert_eq!(
+        decide(&mut s, &summary(vec![], limits(float_window(97.0, (NOW + 9000) as f64))), NOW),
+        vec!["Claude allowance at 95%"]
+    );
 }
 
 #[test]

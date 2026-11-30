@@ -38,7 +38,6 @@ pub struct PhoneRuntime {
     shared: SharedPhone,
     running: Mutex<Option<Running>>,
     error: Mutex<Option<String>>,
-    save_lock: Mutex<()>,
     push: Mutex<PushState>,
     tray_item: Mutex<Option<CheckMenuItem<Wry>>>,
 }
@@ -67,12 +66,12 @@ impl PhoneRuntime {
             tailscale,
             pc_name: pc_name(),
             config_dir,
+            save_lock: Arc::new(Mutex::new(())),
         }));
         Self {
             shared,
             running: Mutex::new(None),
             error: Mutex::new(None),
-            save_lock: Mutex::new(()),
             push: Mutex::new(PushState::default()),
             tray_item: Mutex::new(None),
         }
@@ -84,12 +83,7 @@ impl PhoneRuntime {
 
     /// Writes the current config; the lock on `shared` is released before touching the disk.
     fn persist(&self) -> Result<(), String> {
-        let (dir, config) = {
-            let s = self.shared.lock().map_err(|e| e.to_string())?;
-            (s.config_dir.clone(), s.config.clone())
-        };
-        let _guard = self.save_lock.lock().map_err(|e| e.to_string())?;
-        phone::save(&dir, &config)
+        server::save_config(&self.shared)
     }
 
     fn set_error(&self, error: Option<String>) {
@@ -208,6 +202,10 @@ fn set_enabled(app: &AppHandle, enabled: bool) -> PhoneStatus {
     if let Err(e) = rt.persist() {
         rt.set_error(Some(format!("Could not save phone settings: {e}")));
     }
+    if enabled {
+        // The phone may ask before the next data change; give it a summary now.
+        crate::republish_phone(app);
+    }
     publish(app)
 }
 
@@ -225,20 +223,17 @@ pub fn init(app: &AppHandle) {
 /// Call after `snapshot()` returns, outside the data lock.
 pub fn on_snapshot(app: &AppHandle, data: &Value) {
     let Some(rt) = app.try_state::<PhoneRuntime>() else { return };
-    let (dir, name) = match rt.shared.lock() {
-        Ok(s) => (s.config_dir.clone(), s.pc_name.clone()),
-        Err(_) => return,
-    };
-    let now = chrono::Local::now().fixed_offset();
-    let summary = mobile::summary(data, &mobile::hidden_projects(&dir), &name, now);
-    server::set_summary(&rt.shared, &summary);
-    let (enabled, tokens) = match rt.shared.lock() {
-        Ok(s) => (s.config.enabled, s.config.push_tokens.clone()),
-        Err(_) => return,
+    // Nothing to feed or push while phone access is off; enabling it republishes (see `set_enabled`).
+    let (dir, name, enabled, tokens) = {
+        let s = server::lock(&rt.shared);
+        (s.config_dir.clone(), s.pc_name.clone(), s.config.enabled, s.config.push_tokens.clone())
     };
     if !enabled {
         return;
     }
+    let now = chrono::Local::now().fixed_offset();
+    let summary = mobile::summary(data, &mobile::hidden_projects(&dir), &name, now);
+    server::set_summary(&rt.shared, &summary);
     let bodies = match rt.push.lock() {
         Ok(mut state) => push::decide(&mut state, &summary, now.timestamp_millis()),
         Err(_) => return,

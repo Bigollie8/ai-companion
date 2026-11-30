@@ -8,7 +8,7 @@ use std::io::Read;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -24,16 +24,35 @@ pub struct Shared {
     pub tailscale: Option<String>,
     pub pc_name: String,
     pub config_dir: PathBuf,
+    /// Serialises every write of phone.json (they share one temp file), whoever triggers it.
+    pub save_lock: Arc<Mutex<()>>,
 }
 
 pub type SharedPhone = Arc<Mutex<Shared>>;
+
+/// Locks the shared state, recovering it if a worker panicked while holding it.
+pub fn lock(shared: &SharedPhone) -> MutexGuard<'_, Shared> {
+    shared.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Writes phone.json. The config snapshot is taken while holding the save lock, so a slower
+/// writer can never overwrite a newer config (for example an old token after Reset pairing).
+pub fn save_config(shared: &SharedPhone) -> Result<(), String> {
+    let save_lock = lock(shared).save_lock.clone();
+    let _writing = save_lock.lock().unwrap_or_else(|e| e.into_inner());
+    let (dir, config) = {
+        let s = lock(shared);
+        (s.config_dir.clone(), s.config.clone())
+    };
+    phone::save(&dir, &config)
+}
 
 pub fn set_summary(shared: &SharedPhone, summary: &Value) {
     let body = summary.to_string();
     let mut h = DefaultHasher::new();
     body.hash(&mut h);
     let etag = format!("\"{:016x}\"", h.finish());
-    shared.lock().unwrap().summary = Some((body, etag));
+    lock(shared).summary = Some((body, etag));
 }
 
 pub struct Request<'a> {
@@ -84,7 +103,7 @@ fn route_inner(shared: &SharedPhone, req: &Request) -> Reply {
     if !phone::is_allowed(req.ip) {
         return reply(403);
     }
-    let mut s = shared.lock().unwrap();
+    let mut s = lock(shared);
     if s.guard.blocked(req.ip, req.now_ms) {
         return reply(429);
     }
@@ -123,7 +142,7 @@ fn route_inner(shared: &SharedPhone, req: &Request) -> Reply {
                 r
             }
         },
-        ("POST", "/v1/push-token") | ("DELETE", "/v1/push-token") => push_token(s, req),
+        ("POST", "/v1/push-token") | ("DELETE", "/v1/push-token") => push_token(s, shared, req),
         _ => json_reply(404, json!({"error": "not found"})),
     }
 }
@@ -154,7 +173,7 @@ fn pair(s: &mut Shared, req: &Request) -> Reply {
     )
 }
 
-fn push_token(mut s: std::sync::MutexGuard<'_, Shared>, req: &Request) -> Reply {
+fn push_token(mut s: MutexGuard<'_, Shared>, shared: &SharedPhone, req: &Request) -> Reply {
     let tok = serde_json::from_slice::<Value>(req.body)
         .ok()
         .and_then(|v| v.get("token").and_then(|t| t.as_str().map(String::from)))
@@ -169,9 +188,8 @@ fn push_token(mut s: std::sync::MutexGuard<'_, Shared>, req: &Request) -> Reply 
     } else {
         s.config.push_tokens.retain(|t| *t != tok);
     }
-    let (dir, cfg) = (s.config_dir.clone(), s.config.clone());
     drop(s);
-    match phone::save(&dir, &cfg) {
+    match save_config(shared) {
         Ok(()) => reply(204),
         Err(_) => json_reply(500, json!({"error": "save failed"})),
     }
@@ -222,7 +240,7 @@ fn handle(shared: &SharedPhone, mut request: tiny_http::Request) {
     let path = url.split('?').next().unwrap_or("").to_string();
     // Never read a body for peers that route() would reject anyway, or that announce an oversized one.
     let reject_early = {
-        let s = shared.lock().unwrap();
+        let s = lock(shared);
         !phone::is_allowed(addr) || s.guard.blocked(addr, now_ms())
     };
     let oversized = request.body_length().is_some_and(|n| n > MAX_BODY);
@@ -258,7 +276,7 @@ pub fn start(shared: SharedPhone, port: u16) -> Result<Running, String> {
     let server = tiny_http::Server::http(("0.0.0.0", port))
         .map_err(|e| format!("could not listen on port {port}: {e}"))?;
     let bound = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(port);
-    let name = shared.lock().unwrap().pc_name.clone();
+    let name = lock(&shared).pc_name.clone();
     let mdns = register_bonjour(&name, bound);
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();

@@ -26,7 +26,8 @@ fn limit_tiers(provider: &str, limits: &Value, now_ms: i64) -> HashMap<String, u
     for (index, name) in ["primary", "secondary"].iter().enumerate() {
         let window = &limits[name];
         let Some(used) = window["usedPercent"].as_f64().filter(|u| u.is_finite()) else { continue };
-        let resets = window["resetsAt"].as_i64();
+        // Codex reports resetsAt as a float (milliseconds), so read it as one.
+        let resets = window["resetsAt"].as_f64().map(|v| v as i64);
         if resets.is_some_and(|r| r <= now_ms) {
             continue;
         }

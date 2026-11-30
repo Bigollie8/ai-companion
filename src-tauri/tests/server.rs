@@ -17,6 +17,7 @@ fn shared(dir: &std::path::Path) -> SharedPhone {
         tailscale: None,
         pc_name: "DESK".into(),
         config_dir: dir.to_path_buf(),
+        save_lock: Arc::new(Mutex::new(())),
     }))
 }
 
@@ -186,4 +187,28 @@ fn stalled_client_cannot_block_server_or_stop() {
     running.stop();
     assert!(t.elapsed() < std::time::Duration::from_secs(1));
     drop(stalled);
+}
+
+#[test]
+fn poisoned_state_does_not_stop_the_server_or_summary_feed() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = shared(dir.path());
+    let poisoner = s.clone();
+    let _ = std::thread::spawn(move || {
+        let _guard = poisoner.lock().unwrap();
+        panic!("worker died");
+    })
+    .join();
+    server::set_summary(&s, &json!({"a": 1}));
+    let b = format!("Bearer {TOKEN}");
+    assert_eq!(server::route(&s, req("GET", "/v1/summary", "192.168.1.5", Some(&b), b"")).status, 200);
+}
+
+#[test]
+fn save_config_writes_the_current_config_under_the_shared_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = shared(dir.path());
+    server::lock(&s).config.push_tokens.push("ExponentPushToken[x]".into());
+    server::save_config(&s).unwrap();
+    assert_eq!(phone::load(dir.path()).push_tokens, vec!["ExponentPushToken[x]".to_string()]);
 }
