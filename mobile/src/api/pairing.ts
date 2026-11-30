@@ -52,20 +52,44 @@ export async function pairWithCode(
   port: number,
   code: string,
   fetchImpl: typeof fetch = fetch,
+  timeoutMs = 6000,
 ): Promise<Pairing> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let res: Response;
+  let b: unknown;
   try {
     res = await fetchImpl(`${baseUrl(host, port)}/v1/pair`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: normalizeCode(code) }),
+      signal: ctl.signal,
     });
-  } catch {
+    if (res.status === 401) throw new PairError("bad-code");
+    if (res.status === 429) throw new PairError("locked");
+    if (!res.ok) throw new PairError("unreachable");
+    b = await res.json();
+  } catch (e) {
+    if (e instanceof PairError) throw e;
+    throw new PairError("unreachable");
+  } finally {
+    clearTimeout(timer);
+  }
+  const o = b as Partial<Record<keyof Pairing, unknown>> | null;
+  const str = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
+  const lan = str(o?.lan);
+  const tailscale = str(o?.tailscale);
+  if (
+    !o ||
+    typeof o.token !== "string" ||
+    o.token === "" ||
+    typeof o.port !== "number" ||
+    !Number.isInteger(o.port) ||
+    o.port <= 0 ||
+    o.port >= 65536 ||
+    (!lan && !tailscale)
+  ) {
     throw new PairError("unreachable");
   }
-  if (res.status === 401) throw new PairError("bad-code");
-  if (res.status === 429) throw new PairError("locked");
-  if (!res.ok) throw new PairError("unreachable");
-  const b = (await res.json()) as Pairing;
-  return { lan: b.lan ?? null, tailscale: b.tailscale ?? null, port: b.port, token: b.token, pcName: b.pcName };
+  return { lan, tailscale, port: o.port, token: o.token, pcName: typeof o.pcName === "string" ? o.pcName : "" };
 }

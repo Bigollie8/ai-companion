@@ -60,4 +60,29 @@ describe("pairWithCode", () => {
     expect(err).toBeInstanceOf(PairError);
     expect(err.code).toBe("unreachable");
   });
+  it("aborts a hung request and reports unreachable", async () => {
+    const f = jest.fn((_u: string, init: RequestInit) =>
+      new Promise<Response>((_r, rej) => init.signal!.addEventListener("abort", () => rej(new Error("aborted")))),
+    );
+    await expect(pairWithCode("h", 1, "K7QM4XPA", f as unknown as typeof fetch, 20)).rejects.toMatchObject({ code: "unreachable" });
+  });
+  it("rejects malformed 200 bodies as unreachable", async () => {
+    const bad: unknown[] = [
+      null,
+      {},
+      { ...body, token: 5 },
+      { ...body, token: "" },
+      { ...body, port: "47823" },
+      { ...body, lan: null, tailscale: null },
+    ];
+    for (const b of bad) {
+      await expect(pairWithCode("h", 1, "K7QM4XPA", jest.fn().mockResolvedValue(res(200, b)))).rejects.toMatchObject({ code: "unreachable" });
+    }
+    const notJson = { status: 200, ok: true, json: async () => { throw new Error("x"); } } as unknown as Response;
+    await expect(pairWithCode("h", 1, "K7QM4XPA", jest.fn().mockResolvedValue(notJson))).rejects.toMatchObject({ code: "unreachable" });
+  });
+  it("accepts a tailscale-only body", async () => {
+    const b = { ...body, lan: null, tailscale: "100.64.0.5" };
+    await expect(pairWithCode("h", 1, "K7QM4XPA", jest.fn().mockResolvedValue(res(200, b)))).resolves.toEqual(b);
+  });
 });

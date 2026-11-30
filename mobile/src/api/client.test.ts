@@ -56,12 +56,12 @@ describe("fetchSummary", () => {
 describe("push token", () => {
   it("POSTs and DELETEs the token", async () => {
     const f = jest.fn().mockResolvedValue(res(204));
-    await registerPushToken(p, "lan", "ExpoPushToken[x]", f);
-    await unregisterPushToken(p, "tailscale", "ExpoPushToken[x]", f);
+    await registerPushToken(p, "lan", "ExponentPushToken[x]", f);
+    await unregisterPushToken(p, "tailscale", "ExponentPushToken[x]", f);
     expect(f.mock.calls[0][1].method).toBe("POST");
     expect(f.mock.calls[1][1].method).toBe("DELETE");
     expect(f.mock.calls[1][0]).toBe("http://100.64.0.5:47823/v1/push-token");
-    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ token: "ExpoPushToken[x]" });
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ token: "ExponentPushToken[x]" });
     expect(f.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
   });
 });

@@ -1,16 +1,17 @@
-import { StyleSheet, Text, View } from "react-native";
-import { color, font } from "../theme/tokens";
+import { Redirect } from "expo-router";
+import { View } from "react-native";
+import { Backdrop } from "../hud";
+import { useConnection } from "../state/ConnectionProvider";
+import { color } from "../theme/tokens";
 
-// Placeholder; replaced by a redirect to the pairing/now screens.
 export default function Index() {
-  return (
-    <View style={styles.root}>
-      <Text style={styles.title}>AI Companion</Text>
-    </View>
-  );
+  const { loading, conn } = useConnection();
+  if (loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: color.ground }}>
+        <Backdrop />
+      </View>
+    );
+  }
+  return <Redirect href={conn.status === "unpaired" || conn.status === "rejected" ? "/pair" : "/home"} />;
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.ground },
-  title: { fontFamily: font.heading, fontSize: 28, color: color.textStrong },
-});
