@@ -59,7 +59,7 @@ export default function Pair() {
 
   return (
     <View style={styles.root}>
-      <Backdrop />
+      <Backdrop style={StyleSheet.absoluteFill} />
       <SafeAreaView style={styles.root}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.title} accessibilityRole="header">

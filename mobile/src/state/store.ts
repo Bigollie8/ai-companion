@@ -1,9 +1,11 @@
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { File, Paths } from "expo-file-system";
+import type { Via } from "../api/client";
 import type { MobileSummary, Pairing } from "../api/types";
 
 const PAIRING_KEY = "pairing";
+const VIA_KEY = "via";
 const CACHE_NAME = "summary.json";
 const web = () => Platform.OS === "web";
 
@@ -27,6 +29,35 @@ export async function clearPairing(): Promise<void> {
   if (web()) localStorage.removeItem(PAIRING_KEY);
   else await SecureStore.deleteItemAsync(PAIRING_KEY);
   clearCache();
+  clearVia();
+}
+
+/** The address that last answered, so a cold start away from home does not send the token to the LAN IP first. */
+export async function loadVia(): Promise<Via> {
+  try {
+    const v = web() ? localStorage.getItem(VIA_KEY) : await SecureStore.getItemAsync(VIA_KEY);
+    return v === "tailscale" ? "tailscale" : "lan";
+  } catch {
+    return "lan";
+  }
+}
+
+export async function saveVia(via: Via): Promise<void> {
+  try {
+    if (web()) localStorage.setItem(VIA_KEY, via);
+    else await SecureStore.setItemAsync(VIA_KEY, via);
+  } catch {
+    // best-effort
+  }
+}
+
+export function clearVia(): void {
+  try {
+    if (web()) localStorage.removeItem(VIA_KEY);
+    else void SecureStore.deleteItemAsync(VIA_KEY).catch(() => {});
+  } catch {
+    // ignore
+  }
 }
 
 const cacheFile = () => new File(Paths.document, CACHE_NAME);

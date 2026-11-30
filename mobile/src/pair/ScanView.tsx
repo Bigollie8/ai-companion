@@ -18,6 +18,13 @@ type Props = {
   onScan(data: string): Promise<string | null>;
 };
 
+/** A rejected code is ignored this long, so the camera repeating it does not loop; then it may be retried. */
+export const REJECT_MS = 4000;
+
+/** True while a code that was just rejected should still be ignored. */
+export function isRecentlyRejected(last: { data: string; at: number } | null, data: string, now: number): boolean {
+  return !!last && last.data === data && now - last.at < REJECT_MS;
+}
 const SIZE = 240;
 const ARM = 34;
 
@@ -54,7 +61,7 @@ export function ScanView({ onScan }: Props) {
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const alive = useRef(true);
-  const rejected = useRef<string | null>(null);
+  const rejected = useRef<{ data: string; at: number } | null>(null);
   const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     alive.current = true;
@@ -66,7 +73,8 @@ export function ScanView({ onScan }: Props) {
 
   const handle = async (data: string) => {
     // The camera keeps firing for the same code; ignore a code we already rejected.
-    if (locked.current || data === rejected.current) return;
+    const last = rejected.current;
+    if (locked.current || isRecentlyRejected(last, data, Date.now())) return;
     locked.current = true;
     setBusy(true);
     setError(null);
@@ -77,7 +85,7 @@ export function ScanView({ onScan }: Props) {
       msg = "Something went wrong. Try again.";
     }
     if (!alive.current || msg === null) return;
-    rejected.current = data;
+    rejected.current = { data, at: Date.now() };
     setBusy(false);
     setError(msg);
     // Let the message be read before the next scan can start.

@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Backdrop } from "../hud";
 import { useConnection } from "../state/ConnectionProvider";
 import { color } from "../theme/tokens";
@@ -9,7 +9,7 @@ export default function Index() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: color.ground }}>
-        <Backdrop />
+        <Backdrop style={StyleSheet.absoluteFill} />
       </View>
     );
   }

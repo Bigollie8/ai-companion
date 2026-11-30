@@ -11,10 +11,10 @@ import { ProjectsPage } from "./ProjectsPage";
 import { TodayPage } from "./TodayPage";
 
 /** The page for a tab, given a summary. Shared by the home route and the dev preview. */
-export function renderPage(tab: Tab, place: Place, summary: MobileSummary, refresh: Refresh) {
+export function renderPage(tab: Tab, place: Place, summary: MobileSummary, refresh: Refresh, online = true) {
   switch (tab) {
     case "now":
-      return <NowPage summary={summary} refresh={refresh} />;
+      return <NowPage summary={summary} refresh={refresh} online={online} />;
     case "today":
       return <TodayPage summary={summary} refresh={refresh} />;
     case "projects":

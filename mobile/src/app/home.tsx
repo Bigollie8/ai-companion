@@ -18,7 +18,7 @@ export default function Home() {
       <AppShell
         onSettings={() => setSettings(true)}
         render={(tab, place) =>
-          summary ? renderPage(tab, place, summary, refresh) : <Waiting pcName={pcName} offline={conn.status === "stale"} />
+          summary ? renderPage(tab, place, summary, refresh, conn.status === "live") : <Waiting pcName={pcName} offline={conn.status === "stale"} />
         }
       />
       <SettingsSheet visible={settings} onClose={() => setSettings(false)} />

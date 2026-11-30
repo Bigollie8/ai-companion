@@ -72,4 +72,9 @@ describe("cached start", () => {
   it("no cache means no age", () => {
     expect(initial(true, null, 1000).lastOkAt).toBeNull();
   });
+
+  it("initial starts from the persisted address", () => {
+    expect(initial(true, null, null, "tailscale").via).toBe("tailscale");
+    expect(initial(true, null).via).toBe("lan");
+  });
 });

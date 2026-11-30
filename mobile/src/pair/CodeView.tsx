@@ -129,7 +129,7 @@ export function CodeView({ onSubmit }: Props) {
         <SectionLabel>Pairing code</SectionLabel>
         <View style={styles.row}>
           {chars.map((c, i) => (
-            <View key={i} style={i === 4 ? { marginLeft: space.md } : null}>
+            <View key={i} style={[styles.cell, i === 4 && { marginLeft: space.md }]}>
               <TextInput
                 ref={(r) => {
                   refs.current[i] = r;
@@ -195,8 +195,9 @@ const styles = StyleSheet.create({
     borderColor: color.line,
     backgroundColor: color.panel,
   },
+  cell: { flex: 1, minWidth: 28, maxWidth: 44 },
   box: {
-    width: 36,
+    width: "100%",
     height: 48,
     textAlign: "center",
     fontFamily: font.monoBold,

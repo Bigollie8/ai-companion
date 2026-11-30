@@ -4,7 +4,7 @@ import { fetchSummary } from "../api/client";
 import { hasPendingPush, resyncPush, unregisterOnUnpair } from "../push/register";
 import type { Pairing } from "../api/types";
 import { initial, nextDelay, reduce, staleForMs, type Conn } from "./machine";
-import { clearPairing, loadCache, loadPairing, saveCache, savePairing } from "./store";
+import { clearPairing, clearVia, loadCache, loadPairing, loadVia, saveCache, savePairing, saveVia } from "./store";
 
 interface ConnectionValue {
   conn: Conn;
@@ -44,10 +44,10 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [p, cached] = await Promise.all([loadPairing(), loadCache()]);
+      const [p, cached, via] = await Promise.all([loadPairing(), loadCache(), loadVia()]);
       if (!alive) return;
       setPairing(p);
-      apply(initial(p !== null, p && cached ? cached.summary : null, cached?.savedAt ?? null));
+      apply(initial(p !== null, p && cached ? cached.summary : null, cached?.savedAt ?? null, via));
       setLoading(false);
     })();
     return () => {
@@ -80,7 +80,9 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
         const r = await fetchSummary(p, { etag: c.etag, prefer: c.via });
         if (!live()) return;
         const t = Date.now();
+        const before = connRef.current.via;
         apply(reduce(connRef.current, r, t));
+        if ((r.kind === "fresh" || r.kind === "unchanged") && r.via !== before) void saveVia(r.via);
         setNow(t);
         if (r.kind === "fresh") await saveCache(r.summary, t);
       } catch {
@@ -147,6 +149,7 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
     async (p: Pairing) => {
       generation.current++;
       await savePairing(p);
+      clearVia();
       apply(initial(true, null));
       setPairing(p);
     },

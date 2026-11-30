@@ -41,6 +41,13 @@ describe("NowPage", () => {
     expect(screen.getByText("Question waiting")).toBeTruthy();
   });
 
+  it("tags dials last reported while the PC is unreachable", async () => {
+    await render(<NowPage summary={sampleSummary()} refresh={refresh} online={false} />);
+    await settle();
+    expect(screen.queryByText("live")).toBeNull();
+    expect(screen.getAllByText(/last reported/i).length).toBeGreaterThan(0);
+  });
+
   it("says nothing is waiting with an empty summary", async () => {
     await render(<NowPage summary={emptySummary()} refresh={refresh} />);
     await settle();

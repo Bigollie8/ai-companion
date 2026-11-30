@@ -48,23 +48,24 @@ function resetText(resetsAt: number | null, now: number): string | null {
   return sameDay ? `resets ${clock(resetsAt)}` : `resets ${new Date(resetsAt).toLocaleDateString("en-US", { weekday: "short" })}`;
 }
 
-function dialProps(limits: UsageLimits | null, now: number, fallback: string) {
+function dialProps(limits: UsageLimits | null, now: number, fallback: string, online: boolean) {
   const { limit, expired } = activeLimit(limits, now);
   if (!limit) return { percent: null, sub: fallback, tag: undefined };
   const reset = resetText(limit.resetsAt, now);
   const sub = reset ? `${windowLabel(limit.windowMinutes)}\n${reset}` : windowLabel(limit.windowMinutes);
-  const live = !expired && limits?.source !== "transcript";
+  const live = online && !expired && limits?.source !== "transcript";
   return { percent: limit.usedPercent, sub, tag: live ? "live" : "last reported" };
 }
 
-type Props = { summary: MobileSummary; refresh: Refresh };
+/** `online` is false while the phone cannot reach the PC, so cached numbers are not called live. */
+type Props = { summary: MobileSummary; refresh: Refresh; online?: boolean };
 
-export function NowPage({ summary: s, refresh }: Props) {
+export function NowPage({ summary: s, refresh, online = true }: Props) {
   const now = Date.now();
   const { width } = useWindowDimensions();
   const dialSize = Math.max(112, Math.min(150, Math.floor((Math.min(width, 440) - 96) / 2)));
-  const claude = dialProps(s.claudeLimits, now, describeClaudeStatus(s.claudeLimitsStatus, s.claudeLimits));
-  const codex = dialProps(s.codexLimits, now, "No reading yet");
+  const claude = dialProps(s.claudeLimits, now, describeClaudeStatus(s.claudeLimitsStatus, s.claudeLimits), online);
+  const codex = dialProps(s.codexLimits, now, "No reading yet", online);
   const today = s.today.all;
   const split = today.tokens > 0 ? Math.round((s.today.claude.tokens / today.tokens) * 100) : 0;
 
