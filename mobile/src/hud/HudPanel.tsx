@@ -96,7 +96,9 @@ export function HudPanel({ title, right, tone = "default", delay = 0, style, chi
           <View style={styles.titleRow}>
             {title !== undefined && <View style={[styles.tick, { backgroundColor: bracket }]} />}
             {title !== undefined && (
-              <SectionLabel style={attention ? { color: color.attention } : undefined}>{title}</SectionLabel>
+              <View accessible accessibilityRole="header" accessibilityLabel={title}>
+                <SectionLabel style={attention ? { color: color.attention } : undefined}>{title}</SectionLabel>
+              </View>
             )}
           </View>
           {right}

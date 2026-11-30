@@ -28,7 +28,7 @@ describe("HudDial", () => {
     await render(<HudDial percent={62} color="#fb923c" size={160} label="Claude" sub="resets in 3h" />);
     await settle(1500);
     expect(screen.getByText("62%")).toBeTruthy();
-    expect(screen.getByLabelText("Claude 62 percent used")).toBeTruthy();
+    expect(screen.getByLabelText("Claude 62 percent used, resets in 3h")).toBeTruthy();
   });
 
   it("shows a dash and an empty track for null", async () => {
@@ -36,7 +36,7 @@ describe("HudDial", () => {
     await settle(1500);
     expect(screen.getByText("—")).toBeTruthy();
     expect(screen.queryByText(/%$/)).toBeNull();
-    expect(screen.getByLabelText("Codex no data")).toBeTruthy();
+    expect(screen.getByLabelText("Codex no data, no data")).toBeTruthy();
   });
 });
 
@@ -89,5 +89,24 @@ describe("smaller pieces", () => {
     await settle(3000);
     expect(screen.getByText("USAGE")).toBeTruthy();
     expect(screen.getByLabelText("Live")).toBeTruthy();
+  });
+
+  it("panel titles are headers; labelled charts are announced as images", async () => {
+    await render(
+      <HudPanel title="Usage">
+        <StackedBars data={[{ a: 2, b: 1 }]} colorA="#fb923c" colorB="#34d399" height={60} accessibilityLabel="Tokens by hour, peak 2 PM" />
+        <SplitBar parts={[{ value: 62, color: "#fb923c" }, { value: 38, color: "#34d399" }]} height={6} accessibilityLabel="Claude 62 percent, Codex 38 percent" />
+      </HudPanel>,
+    );
+    await settle(3000);
+    expect(screen.getByRole("header", { name: "Usage" })).toBeTruthy();
+    expect(screen.getByRole("image", { name: "Tokens by hour, peak 2 PM" })).toBeTruthy();
+    expect(screen.getByRole("image", { name: "Claude 62 percent, Codex 38 percent" })).toBeTruthy();
+  });
+
+  it("dial label reads a multi-line sub as one phrase", async () => {
+    await render(<HudDial percent={62} color="#fb923c" size={120} label="Claude" sub={"5-hour window\nresets 3:40 PM"} />);
+    await settle(1500);
+    expect(screen.getByLabelText("Claude 62 percent used, 5-hour window, resets 3:40 PM")).toBeTruthy();
   });
 });

@@ -19,16 +19,25 @@ type Props = {
   colorB: string;
   /** Height of the bar area in pt (labels sit below it). */
   height: number;
+  /** Spoken summary, e.g. "Tokens by hour, peak 2 PM". Without it the chart is hidden from VoiceOver. */
+  accessibilityLabel?: string;
 };
 
 const STAGGER = 40;
 
+/** Labelled charts read as one image; unlabelled ones stay out of the accessibility tree. */
+export function chartA11y(label: string | undefined) {
+  return label
+    ? ({ accessible: true, accessibilityRole: "image", accessibilityLabel: label } as const)
+    : ({ accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const);
+}
+
 /** Two-part bars (`a` at the base, `b` on top) that rise one after another. */
-export function StackedBars({ data, colorA, colorB, height }: Props) {
+export function StackedBars({ data, colorA, colorB, height, accessibilityLabel }: Props) {
   const max = Math.max(0, ...data.map((d) => Math.max(0, d.a) + Math.max(0, d.b)));
   const labelled = data.some((d) => d.label);
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View {...chartA11y(accessibilityLabel)}>
       <View style={[styles.row, { height }]}>
         <View style={styles.baseline} />
         {data.map((d, i) => (

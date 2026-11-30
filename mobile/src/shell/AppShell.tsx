@@ -64,7 +64,7 @@ export function AppShell({ render, onSettings }: Props) {
   if (!dual) {
     return (
       <View style={styles.root}>
-        <Backdrop />
+        <Backdrop style={StyleSheet.absoluteFill} />
         <SafeAreaView style={styles.fill} edges={["top", "bottom"]}>
           <Header onSettings={onSettings} />
           <SlideIn key={tab}>{render(tab, "cover")}</SlideIn>
@@ -77,7 +77,7 @@ export function AppShell({ render, onSettings }: Props) {
   const creaseWidth = Math.max(hinge?.width ?? 0, 2);
   return (
     <View style={styles.root}>
-      <Backdrop />
+      <Backdrop style={StyleSheet.absoluteFill} />
       <SafeAreaView style={styles.fill} edges={["top", "bottom"]}>
         <View style={styles.book}>
           <View style={styles.page}>

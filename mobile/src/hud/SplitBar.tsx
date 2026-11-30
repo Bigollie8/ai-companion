@@ -2,12 +2,18 @@ import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { color } from "../theme/tokens";
+import { chartA11y } from "./StackedBars";
 import { useMotion } from "./useMotion";
 
-type Props = { parts: { value: number; color: string }[]; height: number };
+type Props = {
+  parts: { value: number; color: string }[];
+  height: number;
+  /** Spoken summary, e.g. "Claude 62 percent, Codex 38 percent". Without it the bar is hidden from VoiceOver. */
+  accessibilityLabel?: string;
+};
 
 /** Proportional horizontal bar that wipes in from the left. */
-export function SplitBar({ parts, height }: Props) {
+export function SplitBar({ parts, height, accessibilityLabel }: Props) {
   const { reduce } = useMotion();
   const wipe = useSharedValue(reduce ? 1 : 0);
 
@@ -26,8 +32,7 @@ export function SplitBar({ parts, height }: Props) {
 
   return (
     <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      {...chartA11y(accessibilityLabel)}
       style={[styles.track, { height, borderRadius: height / 2 }]}
     >
       <Animated.View style={[styles.fill, style]}>

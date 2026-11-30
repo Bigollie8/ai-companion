@@ -86,7 +86,8 @@ export function HudDial({ percent, color: tint, size, label, sub, tag, delay = 0
   }));
   const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
 
-  const a11y = has ? `${label} ${Math.round(value)} percent used` : `${label} no data`;
+  const reading = has ? `${label} ${Math.round(value)} percent used` : `${label} no data`;
+  const a11y = sub ? `${reading}, ${sub.replace(/\s*\n\s*/g, ", ")}` : reading;
   const numberSize = Math.round(size * 0.2);
 
   return (
@@ -181,5 +182,5 @@ const styles = StyleSheet.create({
   tag: { fontFamily: font.mono, fontSize: 9, letterSpacing: 1.4, color: color.muted, marginBottom: 2 },
   number: { fontFamily: font.monoBold, letterSpacing: -0.5 },
   label: { fontFamily: font.mono, fontSize: 11, letterSpacing: 1.4, marginTop: 8 },
-  sub: { fontFamily: font.body, fontSize: 12, color: color.muted, marginTop: 2 },
+  sub: { fontFamily: font.body, fontSize: 12, lineHeight: 16, color: color.muted, marginTop: 2, textAlign: "center" },
 });
