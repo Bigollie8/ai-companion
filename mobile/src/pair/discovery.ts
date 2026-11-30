@@ -43,12 +43,13 @@ export function startDiscovery(onChange: (pcs: FoundPc[]) => void): () => void {
   }
   return () => {
     stopped = true;
-    try {
-      zc?.stop();
-      zc?.removeAllListeners();
-      zc?.removeDeviceListeners();
-    } catch {
-      // ignore
+    const z = zc;
+    for (const step of [() => z?.removeDeviceListeners(), () => z?.stop(), () => z?.removeAllListeners()]) {
+      try {
+        step();
+      } catch {
+        // ignore
+      }
     }
   };
 }

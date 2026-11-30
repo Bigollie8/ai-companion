@@ -8,18 +8,10 @@ import { PairError, pairWithCode, parsePairUrl } from "../api/pairing";
 import type { Pairing } from "../api/types";
 import { Backdrop } from "../hud";
 import { CodeView } from "../pair/CodeView";
+import { completePairing, MSG } from "../pair/complete";
 import { ScanView } from "../pair/ScanView";
 import { useConnection } from "../state/ConnectionProvider";
 import { color, font, radius, space } from "../theme/tokens";
-
-const MSG = {
-  badCode: "That code didn't work. Check it hasn't expired.",
-  locked: "Too many tries. Wait 10 minutes.",
-  unreachable: "Can't reach that PC. Is phone access on, and are you on the same network or Tailscale?",
-  notOurs: "That isn't an AI Companion pairing code.",
-  rejected: "This PC reset its pairing. Pair again.",
-  webScan: "Scanning works in the iPhone app. Enter the code instead.",
-} as const;
 
 type Tab = "scan" | "code";
 
@@ -29,14 +21,16 @@ export default function Pair() {
   const web = Platform.OS === "web";
   const [tab, setTab] = useState<Tab>(web ? "code" : "scan");
 
-  /** Proves the pairing works, then saves it and moves on. Returns an error message, or null on success. */
+  /** Verifies the pairing, saves it and moves on. Returns an error message, or null on success. */
   const complete = useCallback(
-    async (p: Pairing): Promise<string | null> => {
-      const r = await fetchSummary(p, { prefer: p.lan ? "lan" : "tailscale" });
-      if (r.kind === "unauthorized") return MSG.badCode;
-      if (r.kind === "unreachable") return MSG.unreachable;
+    async (p: Pairing, trustedByPc: boolean): Promise<string | null> => {
+      const r = await completePairing(p, {
+        verify: (x) => fetchSummary(x, { prefer: x.lan ? "lan" : "tailscale" }),
+        save: pair,
+        trustedByPc,
+      });
+      if (!r.ok) return r.message;
       if (!web) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      await pair(p);
       router.replace("/home");
       return null;
     },
@@ -46,7 +40,7 @@ export default function Pair() {
   const onScan = useCallback(
     async (data: string) => {
       const p = parsePairUrl(data);
-      return p ? complete(p) : MSG.notOurs;
+      return p ? complete(p, false) : MSG.notOurs;
     },
     [complete],
   );
@@ -54,7 +48,7 @@ export default function Pair() {
   const onCode = useCallback(
     async (host: string, port: number, code: string) => {
       try {
-        return await complete(await pairWithCode(host, port, code));
+        return await complete(await pairWithCode(host, port, code), true);
       } catch (e) {
         if (e instanceof PairError) return e.code === "bad-code" ? MSG.badCode : e.code === "locked" ? MSG.locked : MSG.unreachable;
         return MSG.unreachable;

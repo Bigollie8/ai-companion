@@ -54,24 +54,34 @@ export function ScanView({ onScan }: Props) {
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const alive = useRef(true);
+  const rejected = useRef<string | null>(null);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      if (unlockTimer.current) clearTimeout(unlockTimer.current);
     };
   }, []);
 
   const handle = async (data: string) => {
-    if (locked.current) return;
+    // The camera keeps firing for the same code; ignore a code we already rejected.
+    if (locked.current || data === rejected.current) return;
     locked.current = true;
     setBusy(true);
     setError(null);
-    const msg = await onScan(data);
+    let msg: string | null;
+    try {
+      msg = await onScan(data);
+    } catch {
+      msg = "Something went wrong. Try again.";
+    }
     if (!alive.current || msg === null) return;
+    rejected.current = data;
     setBusy(false);
     setError(msg);
     // Let the message be read before the next scan can start.
-    setTimeout(() => {
+    unlockTimer.current = setTimeout(() => {
       locked.current = false;
     }, 1500);
   };
