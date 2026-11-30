@@ -1,0 +1,67 @@
+{
+  "expo": {
+    "name": "AI Companion",
+    "slug": "ai-companion",
+    "scheme": "aicompanion",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0d0b1a",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "net.basedsecurity.aicompanion",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "NSLocalNetworkUsageDescription": "AI Companion reads usage from your PC on your local network.",
+        "NSBonjourServices": ["_aicompanion._tcp"],
+        "NSCameraUsageDescription": "Scan the pairing code shown in AI Companion on your PC."
+      }
+    },
+    "android": {
+      "package": "net.basedsecurity.aicompanion",
+      "adaptiveIcon": {
+        "backgroundColor": "#0d0b1a",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-camera",
+      [
+        "expo-notifications",
+        {
+          "color": "#a78bfa"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0d0b1a",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "owner": "bigollie8"
+  }
+}

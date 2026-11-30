@@ -93,3 +93,7 @@ Run these checks locally before publishing release artifacts. Automated GitHub A
 ## License
 
 ISC. See [LICENSE](LICENSE).
+
+## Phone app
+
+An iPhone companion lives in [`mobile/`](mobile/README.md): it pairs with this desktop app over your local network and shows allowances and chats waiting on you.
