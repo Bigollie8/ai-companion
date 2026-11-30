@@ -17,16 +17,32 @@ export function PhonePanel({ onClose }: { onClose: () => void }) {
     const off = phoneApi.onStatus(apply)
     return () => { alive = false; window.clearInterval(timer); off() }
   }, [])
+  const ticking = status?.codeExpiresAt != null
   useEffect(() => {
+    if (!ticking) return
+    setNow(Date.now())
     const tick = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(tick)
-  }, [])
+  }, [ticking])
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     sheet.current?.focus()
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { closeRef.current(); return }
+      if (event.key !== 'Tab' || !sheet.current) return
+      const items = Array.from(sheet.current.querySelectorAll<HTMLElement>('button, input, [href], [tabindex]:not([tabindex="-1"])')).filter(el => !el.hasAttribute('disabled'))
+      if (!items.length) { event.preventDefault(); return }
+      const first = items[0], last = items[items.length - 1]
+      const active = document.activeElement
+      if (!sheet.current.contains(active) || active === sheet.current) { event.preventDefault(); (event.shiftKey ? last : first).focus() }
+      else if (event.shiftKey && active === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus() }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    return () => { window.removeEventListener('keydown', onKey); opener?.focus() }
+  }, [])
 
   const run = (action: () => Promise<PhoneStatus>) => {
     action().then(next => { setStatus(next); setFailure(null) }).catch(e => setFailure(String(e)))
@@ -71,7 +87,7 @@ export function PhonePanel({ onClose }: { onClose: () => void }) {
             {!confirmReset
               ? <button className="phone-button" onClick={() => setConfirmReset(true)}>Reset pairing</button>
               : <><span>Sign out every paired phone?</span>
-                <button className="phone-button phone-danger" onClick={() => { setConfirmReset(false); run(phoneApi.reset) }}>Reset pairing</button>
+                <button className="phone-button phone-danger" onClick={() => { setConfirmReset(false); run(phoneApi.reset) }}>Confirm reset</button>
                 <button className="phone-button" onClick={() => setConfirmReset(false)}>Cancel</button></>}
           </div>
         </>}

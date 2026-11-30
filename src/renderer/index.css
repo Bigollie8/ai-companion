@@ -231,7 +231,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .phone-switch input:checked::after { transform: translateX(16px); background: var(--accent-bright); }
 .phone-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .phone-pair { display: flex; gap: 16px; align-items: center; background: var(--pane); border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px; }
-.phone-qr { width: 148px; height: 148px; border-radius: 8px; background: #fff; flex-shrink: 0; }
+.phone-qr { width: 148px; height: 148px; padding: 6px; border-radius: 8px; background: #fff; flex-shrink: 0; }
 .phone-qr-empty { display: grid; place-items: center; color: var(--muted); background: var(--raised); text-align: center; }
 .phone-code-block { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .phone-code { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 26px; letter-spacing: 2px; color: var(--text-strong); }

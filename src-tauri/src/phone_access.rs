@@ -179,8 +179,8 @@ fn qr_svg(url: &str) -> Option<String> {
     let xml = code
         .render::<svg::Color>()
         .min_dimensions(220, 220)
-        .dark_color(svg::Color("#ece9ff"))
-        .light_color(svg::Color("transparent"))
+        .dark_color(svg::Color("#0d0b1a"))
+        .light_color(svg::Color("#ffffff"))
         .build();
     // Drop the XML declaration so the markup can be inlined directly.
     xml.find("<svg").map(|i| xml[i..].to_string())

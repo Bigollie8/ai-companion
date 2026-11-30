@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useSessionData } from './hooks/useSessionData'
 import { useLiveMetrics } from './hooks/useLiveMetrics'
 import { useMiniAlerts, useLivePolling } from './hooks/useMiniAlerts'
@@ -40,6 +40,7 @@ export default function App() {
   }, [])
   const [provider, setProvider] = useState<Provider>('all')
   const [phoneOpen, setPhoneOpen] = useState(false)
+  const closePhone = useCallback(() => setPhoneOpen(false), [])
   const [miniSize, setMiniSize] = useState(window.innerWidth)
   const resizeStart = useRef<{ x: number; y: number; size: number } | null>(null)
   useEffect(() => {
@@ -111,7 +112,7 @@ export default function App() {
       </div>
     </header>
     {desktopError && <p role="alert" className="desktop-error">{desktopError}</p>}
-    {phoneOpen && <PhonePanel onClose={() => setPhoneOpen(false)} />}
+    {phoneOpen && <PhonePanel onClose={closePhone} />}
     {allData.lastUpdated === 0 ? <div className="empty-state">Loading your local usage history…</div> : <div className="workspace">
       <NowPane provider={provider} data={allData} metrics={metrics} waiting={attention.waiting} onDismiss={attention.dismiss} livePolling={livePolling} onOpenWidget={() => api?.windowAction('compact')} />
       <main className="then">
