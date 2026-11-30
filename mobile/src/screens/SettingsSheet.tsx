@@ -1,8 +1,10 @@
-import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Linking, Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { HudPanel, LiveDot } from "../hud";
 import { formatAgo } from "../lib/format";
+import { disablePush, enablePush, getPushStatus, type PushStatus } from "../push/register";
 import { useConnection } from "../state/ConnectionProvider";
 import { color, font, space } from "../theme/tokens";
 import { Row } from "./parts";
@@ -30,6 +32,24 @@ export function SettingsSheet({ visible, onClose }: Props) {
   const address = host && pairing ? `${host}:${pairing.port}` : "—";
   const dot = conn.status === "live" ? "live" : conn.status === "stale" ? "stale" : "off";
 
+  const [push, setPush] = useState<PushStatus | null>(null);
+  useEffect(() => {
+    if (visible) void getPushStatus().then(setPush);
+  }, [visible]);
+
+  const onTogglePush = async (next: boolean) => {
+    if (!pairing) return;
+    const via = conn.via ?? "lan";
+    if (next) setPush(await enablePush(pairing, via));
+    else {
+      setPush("off");
+      await disablePush(pairing, via);
+    }
+  };
+
+  const pushLabel =
+    push === "unsupported" ? "Not available here" : push === "denied" ? "Turn on in iOS Settings" : push === "on" ? "On" : "Off";
+
   const onUnpair = async () => {
     if (!(await confirmUnpair(pcName))) return;
     onClose();
@@ -55,6 +75,27 @@ export function SettingsSheet({ visible, onClose }: Props) {
             <Row label="Connection" value={tailscale ? "Tailscale" : "Home network"} />
             <Row label="Address" value={address} />
             <Row label="Last sync" value={conn.lastOkAt ? formatAgo(conn.lastOkAt, Date.now()) : "Not yet"} />
+          </HudPanel>
+
+          <HudPanel title="Notifications">
+            <Row
+              label="Alerts when a chat needs you"
+              value={pushLabel}
+              right={
+                push === "denied" ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Open iOS Settings" hitSlop={8} onPress={() => void Linking.openSettings()}>
+                    <Text style={styles.link}>Open</Text>
+                  </Pressable>
+                ) : (
+                  <Switch
+                    accessibilityLabel="Notifications"
+                    value={push === "on"}
+                    disabled={push === null || push === "unsupported"}
+                    onValueChange={(v) => void onTogglePush(v)}
+                  />
+                )
+              }
+            />
           </HudPanel>
 
           <Pressable
@@ -102,6 +143,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  link: { fontFamily: font.mono, fontSize: 13, letterSpacing: 1, color: color.accentBright, marginLeft: space.sm },
   pressed: { opacity: 0.7 },
   unpairText: { fontFamily: font.mono, fontSize: 14, letterSpacing: 1.2, color: "#f5b8cf" },
 });

@@ -7,11 +7,15 @@ import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from "@expo-google-fon
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { JetBrainsMono_400Regular, JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono";
 import { ConnectionProvider } from "../state/ConnectionProvider";
+import { configureForegroundAlerts } from "../push/register";
+import { useNotificationTap } from "../push/useNotificationTap";
 import { color } from "../theme/tokens";
 
 void SplashScreen.preventAutoHideAsync();
+configureForegroundAlerts();
 
 export default function RootLayout() {
+  useNotificationTap();
   const [loaded, error] = useFonts({
     SpaceGrotesk_600SemiBold,
     SpaceGrotesk_700Bold,

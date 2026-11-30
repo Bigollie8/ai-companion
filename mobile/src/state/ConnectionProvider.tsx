@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { fetchSummary } from "../api/client";
+import { resyncPush, unregisterOnUnpair } from "../push/register";
 import type { Pairing } from "../api/types";
 import { initial, nextDelay, reduce, staleForMs, type Conn } from "./machine";
 import { clearPairing, loadCache, loadPairing, saveCache, savePairing } from "./store";
@@ -53,6 +54,11 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
       alive = false;
     };
   }, [apply]);
+
+  // Alerts persist across restarts and re-pairing: register the saved token with whichever PC we are paired to.
+  useEffect(() => {
+    if (pairing) void resyncPush(pairing, connRef.current.via).catch(() => {});
+  }, [pairing]);
 
   const poll = useCallback(
     async (p: Pairing, isCurrent: () => boolean = () => true) => {
@@ -140,10 +146,11 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
 
   const unpair = useCallback(async () => {
     generation.current++;
+    if (pairing) await unregisterOnUnpair(pairing, connRef.current.via).catch(() => {});
     await clearPairing();
     apply(initial(false, null));
     setPairing(null);
-  }, [apply]);
+  }, [apply, pairing]);
 
   const value = useMemo<ConnectionValue>(
     () => ({ conn, pairing, loading, refresh, pair, unpair, staleForMs: staleForMs(conn, now) }),

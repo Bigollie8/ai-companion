@@ -6,6 +6,7 @@ import { saveCache } from "./store";
 import type { MobileSummary, Pairing } from "../api/types";
 
 jest.mock("../api/client", () => ({ fetchSummary: jest.fn() }));
+jest.mock("../push/register", () => ({ resyncPush: jest.fn(async () => {}), unregisterOnUnpair: jest.fn(async () => {}) }));
 jest.mock("./store", () => ({
   loadPairing: jest.fn(async () => null),
   loadCache: jest.fn(async () => null),
