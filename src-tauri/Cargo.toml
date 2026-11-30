@@ -18,6 +18,9 @@ dirs = "6"
 walkdir = "2"
 notify = "8"
 ureq = { version = "2", features = ["json"] }
+rand = "0.9"
+base64 = "0.22"
+subtle = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
