@@ -123,7 +123,7 @@ fn route_inner(shared: &SharedPhone, req: &Request) -> Reply {
                 r
             }
         },
-        ("POST", "/v1/push-token") | ("DELETE", "/v1/push-token") => push_token(&mut s, req),
+        ("POST", "/v1/push-token") | ("DELETE", "/v1/push-token") => push_token(s, req),
         _ => json_reply(404, json!({"error": "not found"})),
     }
 }
@@ -154,7 +154,7 @@ fn pair(s: &mut Shared, req: &Request) -> Reply {
     )
 }
 
-fn push_token(s: &mut Shared, req: &Request) -> Reply {
+fn push_token(mut s: std::sync::MutexGuard<'_, Shared>, req: &Request) -> Reply {
     let tok = serde_json::from_slice::<Value>(req.body)
         .ok()
         .and_then(|v| v.get("token").and_then(|t| t.as_str().map(String::from)))
@@ -169,7 +169,9 @@ fn push_token(s: &mut Shared, req: &Request) -> Reply {
     } else {
         s.config.push_tokens.retain(|t| *t != tok);
     }
-    match phone::save(&s.config_dir, &s.config) {
+    let (dir, cfg) = (s.config_dir.clone(), s.config.clone());
+    drop(s);
+    match phone::save(&dir, &cfg) {
         Ok(()) => reply(204),
         Err(_) => json_reply(500, json!({"error": "save failed"})),
     }
@@ -218,8 +220,18 @@ fn handle(shared: &SharedPhone, mut request: tiny_http::Request) {
     let method = request.method().as_str().to_string();
     let url = request.url().to_string();
     let path = url.split('?').next().unwrap_or("").to_string();
+    // Never read a body for peers that route() would reject anyway, or that announce an oversized one.
+    let reject_early = {
+        let s = shared.lock().unwrap();
+        !phone::is_allowed(addr) || s.guard.blocked(addr, now_ms())
+    };
+    let oversized = request.body_length().is_some_and(|n| n > MAX_BODY);
     let mut body = Vec::new();
-    let _ = request.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut body);
+    if oversized {
+        body = vec![0; MAX_BODY + 1];
+    } else if !reject_early {
+        let _ = request.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut body);
+    }
     let r = route(
         shared,
         Request {
@@ -253,9 +265,16 @@ pub fn start(shared: SharedPhone, port: u16) -> Result<Running, String> {
     let handle = std::thread::spawn(move || {
         while !flag.load(Ordering::SeqCst) {
             match server.recv_timeout(Duration::from_millis(250)) {
-                Ok(Some(req)) => handle(&shared, req),
+                // One short-lived worker per request: a stalled peer can never block accept or stop().
+                Ok(Some(req)) => {
+                    let sh = shared.clone();
+                    std::thread::spawn(move || handle(&sh, req));
+                }
                 Ok(None) => {}
-                Err(_) => break,
+                Err(e) => {
+                    eprintln!("phone: server loop ended: {e}");
+                    break;
+                }
             }
         }
     });

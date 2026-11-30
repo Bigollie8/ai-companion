@@ -165,3 +165,25 @@ fn start_fails_cleanly_when_port_taken() {
     let err = server::start(s, port).err().expect("should fail");
     assert!(err.contains(&port.to_string()), "{err}");
 }
+
+#[test]
+fn stalled_client_cannot_block_server_or_stop() {
+    use std::io::Write;
+    let d = tempfile::tempdir().unwrap();
+    let s = shared(d.path());
+    server::set_summary(&s, &json!({"ok": true}));
+    let running = server::start(s, 0).unwrap();
+    let port = running.port();
+    let mut stalled = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stalled
+        .write_all(b"POST /v1/push-token HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n")
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let url = format!("http://127.0.0.1:{port}/v1/summary");
+    let resp = ureq::get(&url).set("Authorization", &bearer()).timeout(std::time::Duration::from_secs(2)).call().unwrap();
+    assert_eq!(resp.status(), 200);
+    let t = std::time::Instant::now();
+    running.stop();
+    assert!(t.elapsed() < std::time::Duration::from_secs(1));
+    drop(stalled);
+}
