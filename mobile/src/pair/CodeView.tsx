@@ -14,6 +14,7 @@ type Props = {
 };
 
 const LEN = 8;
+const FALLBACK_MS = 6000;
 
 export function CodeView({ onSubmit }: Props) {
   const web = Platform.OS === "web";
@@ -29,6 +30,14 @@ export function CodeView({ onSubmit }: Props) {
 
   useEffect(() => startDiscovery(setPcs), []);
 
+  // Nothing found after a few seconds (Local Network access off, different network, Tailscale):
+  // fall back to typing the address the PC shows instead of waiting forever.
+  useEffect(() => {
+    if (manual || pcs.length > 0) return;
+    const t = setTimeout(() => setManual(true), FALLBACK_MS);
+    return () => clearTimeout(t);
+  }, [manual, pcs.length]);
+
   // Exactly one PC found: pick it for the user.
   const selected = pcs.find((p) => `${p.host}:${p.port}` === picked) ?? (pcs.length === 1 ? pcs[0] : null);
 
@@ -36,6 +45,17 @@ export function CodeView({ onSubmit }: Props) {
   const port = /^\d+$/.test(portText) ? Number(portText) : NaN;
   const target = manual ? (host.trim() && port > 0 && port < 65536 ? { host: host.trim(), port } : null) : selected;
   const ready = isCodeComplete(code) && !!target && !busy;
+  const hint = busy
+    ? null
+    : !target
+      ? manual
+        ? "Enter the PC address shown in AI Companion's Phone panel."
+        : pcs.length > 1
+          ? "Tap your PC above."
+          : "Looking for your PC… or tap Enter address instead."
+      : !isCodeComplete(code)
+        ? "Enter all 8 characters of the code."
+        : null;
 
   const fill = (start: number, raw: string) => {
     const text = normalizeCode(raw);
@@ -155,6 +175,8 @@ export function CodeView({ onSubmit }: Props) {
           ))}
         </View>
       </View>
+
+      {!error && hint ? <Text style={styles.note}>{hint}</Text> : null}
 
       {error ? (
         <Text style={styles.error} accessibilityLiveRegion="polite">

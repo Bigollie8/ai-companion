@@ -8,7 +8,10 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 /** Maps a resolved Bonjour service to a PC we can reach; null when it has no IPv4 address. */
 export function toFoundPc(service: ZeroService): FoundPc | null {
-  const host = (service.addresses ?? []).find((a) => IPV4.test(a));
+  const v4 = (service.addresses ?? []).filter((a) => IPV4.test(a));
+  // Prefer ordinary home-network ranges over virtual adapters (VirtualBox 192.168.56.x, WSL/Docker 172.16/12).
+  const rank = (a: string) => (a.startsWith("192.168.56.") ? 3 : /^172\.(1[6-9]|2\d|3[01])\./.test(a) ? 2 : 0);
+  const host = [...v4].sort((a, b) => rank(a) - rank(b))[0];
   if (!host) return null;
   return { name: service.txt?.name || service.name, host, port: service.port };
 }

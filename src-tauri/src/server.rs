@@ -277,7 +277,7 @@ pub fn start(shared: SharedPhone, port: u16) -> Result<Running, String> {
         .map_err(|e| format!("could not listen on port {port}: {e}"))?;
     let bound = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(port);
     let name = lock(&shared).pc_name.clone();
-    let mdns = register_bonjour(&name, bound);
+    let mdns = register_bonjour(&name, bound, addresses().0);
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
     let handle = std::thread::spawn(move || {
@@ -299,14 +299,17 @@ pub fn start(shared: SharedPhone, port: u16) -> Result<Running, String> {
     Ok(Running { stop, handle, mdns, port: bound })
 }
 
-fn register_bonjour(name: &str, port: u16) -> Option<mdns_sd::ServiceDaemon> {
+/// Advertises only the PC's home-network address when known, so phones never pick a VirtualBox
+/// or WSL adapter address they cannot reach.
+fn register_bonjour(name: &str, port: u16, lan: Option<String>) -> Option<mdns_sd::ServiceDaemon> {
     let result = (|| -> Result<mdns_sd::ServiceDaemon, String> {
         let daemon = mdns_sd::ServiceDaemon::new().map_err(|e| e.to_string())?;
         let host = format!("{}.local.", name.replace(|c: char| !c.is_ascii_alphanumeric() && c != '-', "-"));
         let props = [("name", name), ("v", "1")];
-        let info = mdns_sd::ServiceInfo::new("_aicompanion._tcp.local.", name, &host, "", port, &props[..])
-            .map_err(|e| e.to_string())?
-            .enable_addr_auto();
+        let ip = lan.unwrap_or_default();
+        let info = mdns_sd::ServiceInfo::new("_aicompanion._tcp.local.", name, &host, ip.as_str(), port, &props[..])
+            .map_err(|e| e.to_string())?;
+        let info = if ip.is_empty() { info.enable_addr_auto() } else { info };
         daemon.register(info).map_err(|e| e.to_string())?;
         Ok(daemon)
     })();
@@ -319,9 +322,14 @@ fn register_bonjour(name: &str, port: u16) -> Option<mdns_sd::ServiceDaemon> {
     }
 }
 
-/// (first private IPv4 outside 100.64/10, first IPv4 inside 100.64/10)
+/// (home-network IPv4, Tailscale IPv4). The home address is the default-route interface when it
+/// is private; otherwise the first private IPv4 outside 100.64/10.
 pub fn addresses() -> (Option<String>, Option<String>) {
-    let mut lan = None;
+    let routed = match local_ip_address::local_ip() {
+        Ok(IpAddr::V4(v4)) if v4.is_private() => Some(v4.to_string()),
+        _ => None,
+    };
+    let mut lan = routed;
     let mut ts = None;
     for (_, ip) in local_ip_address::list_afinet_netifas().unwrap_or_default() {
         let IpAddr::V4(v4) = ip else { continue };
