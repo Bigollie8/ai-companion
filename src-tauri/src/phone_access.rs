@@ -98,8 +98,9 @@ impl PhoneRuntime {
         }
     }
 
-    /// Starts or stops the server. A failed start leaves phone access off and records the error.
-    fn apply_enabled(&self, enabled: bool) {
+    /// Starts or stops the server and records any start error. A failed start turns the
+    /// preference off, unless `keep_preference` is set (startup), which leaves it as saved.
+    fn apply_enabled(&self, enabled: bool, keep_preference: bool) {
         let mut running = match self.running.lock() {
             Ok(r) => r,
             Err(_) => return,
@@ -125,7 +126,9 @@ impl PhoneRuntime {
         };
         drop(running);
         if let Ok(mut s) = self.shared.lock() {
-            s.config.enabled = on;
+            if on || !(enabled && keep_preference) {
+                s.config.enabled = on;
+            }
             s.code = on.then(|| phone::new_code(now_ms()));
         }
         self.set_error(error);
@@ -141,7 +144,9 @@ impl PhoneRuntime {
         let enabled = s.config.enabled;
         let port = running_port.unwrap_or(s.config.port);
         let code = s.code.as_ref().filter(|c| c.expires_at > now_ms());
-        let qr_svg = enabled
+        // Only offer the pairing QR while the server is actually listening.
+        let qr_svg = running_port
+            .is_some()
             .then(|| {
                 qr_svg(&phone::pair_url(
                     s.lan.as_deref(),
@@ -199,7 +204,7 @@ fn publish(app: &AppHandle) -> PhoneStatus {
 
 fn set_enabled(app: &AppHandle, enabled: bool) -> PhoneStatus {
     let rt = runtime(app);
-    rt.apply_enabled(enabled);
+    rt.apply_enabled(enabled, false);
     if let Err(e) = rt.persist() {
         rt.set_error(Some(format!("Could not save phone settings: {e}")));
     }
@@ -207,13 +212,11 @@ fn set_enabled(app: &AppHandle, enabled: bool) -> PhoneStatus {
 }
 
 /// Startup: resume phone access if it was left on. Call once, after the runtime is managed.
+/// A failed start (e.g. port busy) only reports `error`; the saved preference stays on.
 pub fn init(app: &AppHandle) {
     let rt = runtime(app);
     if rt.enabled() {
-        rt.apply_enabled(true);
-        if !rt.enabled() {
-            let _ = rt.persist();
-        }
+        rt.apply_enabled(true, true);
     }
     publish(app);
 }

@@ -76,12 +76,19 @@ fn save_renderer_preferences(
     std::fs::rename(tmp, dir.join("renderer-preferences.json")).map_err(|e| e.to_string())
 }
 #[tauri::command]
-async fn refresh_data(state: tauri::State<'_, SharedData>) -> Result<Value, String> {
+async fn refresh_data(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, SharedData>,
+) -> Result<Value, String> {
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut state = state.lock().map_err(|e| e.to_string())?;
-        state.poll_now.store(true, Ordering::Relaxed);
-        Ok(snapshot(&mut state))
+        let value = {
+            let mut state = state.lock().map_err(|e| e.to_string())?;
+            state.poll_now.store(true, Ordering::Relaxed);
+            snapshot(&mut state)
+        };
+        phone_access::on_snapshot(&app, &value);
+        Ok(value)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -93,6 +100,7 @@ struct Range {
 }
 #[tauri::command]
 async fn export_csv(
+    app: tauri::AppHandle,
     state: tauri::State<'_, SharedData>,
     range: Range,
     hidden: Vec<String>,
@@ -104,7 +112,7 @@ async fn export_csv(
     {
         return Err("Invalid export filter".into());
     }
-    let data = refresh_data(state).await?;
+    let data = refresh_data(app, state).await?;
     Ok(csv::export(&data, range.from, range.to, &hidden, &provider))
 }
 fn start_watcher(app: tauri::AppHandle, state: SharedData) {
