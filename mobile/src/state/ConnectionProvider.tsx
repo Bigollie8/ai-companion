@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { fetchSummary } from "../api/client";
-import { resyncPush, unregisterOnUnpair } from "../push/register";
+import { hasPendingPush, resyncPush, unregisterOnUnpair } from "../push/register";
 import type { Pairing } from "../api/types";
 import { initial, nextDelay, reduce, staleForMs, type Conn } from "./machine";
 import { clearPairing, loadCache, loadPairing, saveCache, savePairing } from "./store";
@@ -59,6 +59,15 @@ export function ConnectionProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (pairing) void resyncPush(pairing, connRef.current.via).catch(() => {});
   }, [pairing]);
+
+  // Retry a register/unregister the PC missed as soon as it answers again.
+  const isLive = conn.status === "live";
+  useEffect(() => {
+    if (!pairing || !isLive) return;
+    void hasPendingPush()
+      .then((pending) => (pending ? resyncPush(pairing, connRef.current.via) : undefined))
+      .catch(() => {});
+  }, [pairing, isLive]);
 
   const poll = useCallback(
     async (p: Pairing, isCurrent: () => boolean = () => true) => {

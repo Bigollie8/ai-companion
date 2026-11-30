@@ -33,22 +33,34 @@ export function SettingsSheet({ visible, onClose }: Props) {
   const dot = conn.status === "live" ? "live" : conn.status === "stale" ? "stale" : "off";
 
   const [push, setPush] = useState<PushStatus | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => {
     if (visible) void getPushStatus().then(setPush);
   }, [visible]);
 
   const onTogglePush = async (next: boolean) => {
     if (!pairing) return;
-    const via = conn.via ?? "lan";
-    if (next) setPush(await enablePush(pairing, via));
-    else {
-      setPush("off");
-      await disablePush(pairing, via);
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      if (next) setPush(await enablePush(pairing, conn.via ?? "lan"));
+      else {
+        setPush("off");
+        await disablePush(pairing, conn.via);
+      }
+    } finally {
+      setPushBusy(false);
     }
   };
 
-  const pushLabel =
-    push === "unsupported" ? "Not available here" : push === "denied" ? "Turn on in iOS Settings" : push === "on" ? "On" : "Off";
+  const pushLabel = {
+    unsupported: "Not available here",
+    denied: "Turn on in iOS Settings",
+    error: "Couldn't turn on alerts. Try again later.",
+    pending: "On · waiting for PC",
+    on: "On",
+    off: "Off",
+  }[push ?? "off"];
 
   const onUnpair = async () => {
     if (!(await confirmUnpair(pcName))) return;
@@ -89,8 +101,8 @@ export function SettingsSheet({ visible, onClose }: Props) {
                 ) : (
                   <Switch
                     accessibilityLabel="Notifications"
-                    value={push === "on"}
-                    disabled={push === null || push === "unsupported"}
+                    value={push === "on" || push === "pending"}
+                    disabled={push === null || push === "unsupported" || pushBusy}
                     onValueChange={(v) => void onTogglePush(v)}
                   />
                 )

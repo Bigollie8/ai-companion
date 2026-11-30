@@ -11,11 +11,15 @@ import { configureForegroundAlerts } from "../push/register";
 import { useNotificationTap } from "../push/useNotificationTap";
 import { color } from "../theme/tokens";
 
+function NotificationTap() {
+  useNotificationTap();
+  return null;
+}
+
 void SplashScreen.preventAutoHideAsync();
 configureForegroundAlerts();
 
 export default function RootLayout() {
-  useNotificationTap();
   const [loaded, error] = useFonts({
     SpaceGrotesk_600SemiBold,
     SpaceGrotesk_700Bold,
@@ -37,6 +41,7 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <ConnectionProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }} />
+        <NotificationTap />
       </ConnectionProvider>
     </>
   );
