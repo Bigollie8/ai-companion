@@ -225,6 +225,9 @@ fn handle(shared: &SharedPhone, mut request: tiny_http::Request) {
         let _ = request.respond(tiny_http::Response::empty(403));
         return;
     };
+    if cfg!(debug_assertions) {
+        eprintln!("phone: {} {} {}", addr, request.method(), request.url());
+    }
     let hdr = |name: &'static str| {
         request
             .headers()

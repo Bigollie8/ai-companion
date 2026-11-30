@@ -16,7 +16,7 @@
       },
       "infoPlist": {
         "NSAppTransportSecurity": {
-          "NSAllowsLocalNetworking": true
+          "NSAllowsArbitraryLoads": true
         },
         "NSLocalNetworkUsageDescription": "AI Companion reads usage from your PC on your local network.",
         "NSBonjourServices": [
